@@ -43,6 +43,15 @@ def read(day, digest, seen):
     return measure(x)
 
 
+def checked_count(projected, explicit):
+    count = 0
+    for i, (fast, direct) in enumerate(zip(projected, explicit, strict=True)):
+        if fast != direct:
+            raise ValueError(f"Injection mismatch at target {i}")
+        count += int(fast)
+    return count
+
+
 def measure(x):
     z = x @ PULSE
     limit = np.sort(abs(z))[9899]
@@ -54,12 +63,11 @@ def measure(x):
     targets = x[idx].copy()
 
     def hits(a):
-        count = np.sum(~blank[idx] & (abs(z[idx]+a) > limit))
+        projected = ~blank[idx] & (abs(z[idx]+a) > limit)
         planted = targets + a*PULSE
-        explicit = sum(abs(row @ PULSE) <= limit < abs(test @ PULSE)
-                       for row, test in zip(targets, planted))
-        assert count == explicit
-        return count
+        explicit = (abs(row @ PULSE) <= limit < abs(test @ PULSE)
+                    for row, test in zip(targets, planted, strict=True))
+        return checked_count(projected, explicit)
 
     return limit, scale, blank.sum(), blank[idx].sum(), hits
 
